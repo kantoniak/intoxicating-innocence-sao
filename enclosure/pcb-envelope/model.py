@@ -179,7 +179,7 @@ if BUILD_ENVELOPE_TESTER:
 
 if IMPORT_STEP:
   print('Importing PCB STEP file...')
-  pcb_import_shape = Part.read('../hardware/exports/pcb.step')
+  pcb_import_shape = Part.read('../../hardware/exports/pcb.step')
   print("> Imported shape type:", pcb_import_shape.ShapeType)
   print("> Number of solids:", len(pcb_import_shape.Solids))
   pcb_import = doc.addObject("Part::Feature", "PCB_Import")
