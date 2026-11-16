@@ -20,6 +20,7 @@ Params = initParams(doc, {
   'PLA_EXPANSION': '0.2 mm',
   'HEAT_INSERT_HOLE_DIAM': '3.2 mm',
   'HEAT_INSERT_HOLE_DEPTH': '8 mm',
+  'HEAT_INSERT_TOOL_DIAM': '7 mm'
 })
 doc.RecomputesFrozen = True
 
@@ -142,6 +143,14 @@ def createPcbEnvelope(doc):
   pcb_envelope_heatinserthole.setExpression('AttachmentOffset.Base.y', '-Params.PCB_BOTTOM_HALF_HEIGHT + 2.4 mm')
   pcb_envelope_heatinserthole.setExpression('Radius', 'Params.HEAT_INSERT_HOLE_DIAM/2')
   pcb_envelope_heatinserthole.setExpression('Height', 'Params.HEAT_INSERT_HOLE_DEPTH')
+
+  # Space for heat insert tooling
+  pcb_envelope_heatinserttooling = pcb_envelope.newObject("PartDesign::AdditiveCylinder", f'{pcb_envelope.Label}_HeatInsertTooling')
+  pcb_envelope_heatinserttooling.AttachmentSupport = xy_plane
+  pcb_envelope_heatinserttooling.MapMode = 'ObjectXY'
+  pcb_envelope_heatinserttooling.setExpression('AttachmentOffset.Base.y', '-Params.PCB_BOTTOM_HALF_HEIGHT + 2.4 mm')
+  pcb_envelope_heatinserttooling.setExpression('Radius', 'Params.HEAT_INSERT_TOOL_DIAM/2 + Params.PLA_EXPANSION')
+  pcb_envelope_heatinserttooling.setExpression('Height', 'Params.PCB_THICKNESS + Params.PLA_EXPANSION')
 
   return pcb_envelope
 
