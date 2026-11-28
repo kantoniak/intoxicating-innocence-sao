@@ -190,6 +190,20 @@ def main() -> None:
 
     # Save .blend if requested
     if output_blend_path is not None:
+        # Select mask base in the editor
+        bpy.ops.object.select_all(action="DESELECT")
+        mask_base.select_set(True)
+        bpy.context.view_layer.objects.active = mask_base
+
+        # Switch the bottom pane from the timeline to the node editor and our pipeline
+        for area in bpy.context.screen.areas if bpy.context.screen else []:
+            if area.type == "DOPESHEET_EDITOR":
+                area.type = "NODE_EDITOR"
+                space = area.spaces.active
+                space.tree_type = "GeometryNodeTree"
+                space.node_tree = displacement_pipeline
+
+        # Save file
         output_blend_path.parent.mkdir(parents=True, exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(output_blend_path))
 
