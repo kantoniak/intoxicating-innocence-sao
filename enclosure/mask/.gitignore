@@ -3,5 +3,9 @@
 __pycache__/
 uv.lock
 
+# Assets
+assets/texture-base.dds
+assets/texture-prong.dds
+
 # Blender exports
 exports/
