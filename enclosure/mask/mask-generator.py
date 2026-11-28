@@ -31,6 +31,69 @@ def import_obj(filepath: Path, name: str) -> bpy.types.Object:
     return obj
 
 
+def create_displacement_pipeline() -> bpy.types.GeometryNodeTree:
+    node_group = bpy.data.node_groups.new(
+        name="texture-based-displacement", type="GeometryNodeTree")
+
+    # Input and output sockets
+    node_group.interface.new_socket(
+        name="Geometry",
+        in_out="INPUT",
+        socket_type="NodeSocketGeometry",
+    )
+
+    subdiv_socket = node_group.interface.new_socket(
+        name="Subdivision level",
+        in_out="INPUT",
+        socket_type="NodeSocketInt",
+    )
+    subdiv_socket.min_value = 0
+    subdiv_socket.max_value = 6
+    subdiv_socket.default_value = 4
+
+    node_group.interface.new_socket(
+        name="Geometry",
+        in_out="OUTPUT",
+        socket_type="NodeSocketGeometry",
+    )
+
+    # Input and output nodes
+    nodes = node_group.nodes
+    group_in = nodes.new("NodeGroupInput")
+    group_in.location = (-200, 0)
+
+    group_out = nodes.new("NodeGroupOutput")
+    group_out.location = (200, 0)
+
+    # Subdivide
+    subdivide = nodes.new("GeometryNodeSubdivideMesh")
+    subdivide.location = (0, 0)
+
+    # Links
+    links = node_group.links
+    links.new(group_in.outputs["Geometry"], subdivide.inputs["Mesh"])
+    links.new(group_in.outputs["Subdivision level"], subdivide.inputs["Level"])
+    links.new(subdivide.outputs["Mesh"], group_out.inputs["Geometry"])
+
+    return node_group
+
+
+def add_displacement_modifier(
+    obj: bpy.types.Object,
+    node_group: bpy.types.GeometryNodeTree,
+    subdivision_level: int = 4,
+) -> bpy.types.NodesModifier:
+    modifier = obj.modifiers.new(name="GeometryNodes", type="NODES")
+    modifier.node_group = node_group
+
+    subdiv_socket = node_group.interface.items_tree["Subdivision level"]
+    getattr(
+        modifier.properties.inputs,
+        subdiv_socket.identifier).value = subdivision_level
+
+    return modifier
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Mask generator")
     parser.add_argument(
@@ -65,19 +128,29 @@ def main() -> None:
             space.region_3d.view_location = (0.0, 0.0, 0.0)
             space.region_3d.view_distance = 0.08
 
+    # Create the node group
+    displacement_pipeline = create_displacement_pipeline()
+
     # Load and transform objects
     def to_euler_rotation(x, y, z):
         return tuple(math.radians(a) for a in (x, y, z))
 
-    import_obj(ASSETS_DIR / "mask-base.obj", "mask-base")
+    mask_base = import_obj(ASSETS_DIR / "mask-base.obj", "mask-base")
+    add_displacement_modifier(mask_base, displacement_pipeline)
 
     prong_center = import_obj(ASSETS_DIR / "mask-prong.obj", "mask-prong-center")
     prong_center.location = (0.0, 0.026577, 0.001695)
     prong_center.rotation_euler = to_euler_rotation(-14.68, 0.0, 0.0)
 
+    add_displacement_modifier(prong_center, displacement_pipeline,
+        subdivision_level=3)
+
     prong_side = import_obj(ASSETS_DIR / "mask-prong.obj", "mask-prong-side")
     prong_side.location = (0.011885, 0.022766, 0.00087)
     prong_side.rotation_euler = to_euler_rotation(-18.949, 7.6245, -32.057)
+
+    add_displacement_modifier(prong_side, displacement_pipeline,
+        subdivision_level=3)
 
     prong_side_mirror = prong_side.modifiers.new(name="Mirror", type="MIRROR")
     prong_side_mirror.use_axis = (True, False, False)
