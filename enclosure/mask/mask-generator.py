@@ -3,23 +3,23 @@ from pathlib import Path
 
 import bpy
 
+# Resolve paths
+SCRIPT_DIR = Path(__file__).resolve().parent
+DEFAULT_STL_PATH = SCRIPT_DIR / "exports" / "mask.stl"
+DEFAULT_BLEND_PATH = SCRIPT_DIR / "exports" / "mask.blend"
+
 
 def parse_args() -> argparse.Namespace:
-    # Resolve default paths
-    script_dir = Path(__file__).resolve().parent
-    default_stl_path = script_dir / "exports" / "mask.stl"
-    default_blend_path = script_dir / "exports" / "mask.blend"
-
     parser = argparse.ArgumentParser(description="Mask generator")
     parser.add_argument(
         "-o", "--output",
-        type=Path, default=default_stl_path,
-        help=f"Output STL file path (default: {default_stl_path})",
+        type=Path, default=DEFAULT_STL_PATH,
+        help=f"Output STL file path (default: {DEFAULT_STL_PATH})",
     )
     parser.add_argument(
         "--output-blend", nargs="?",
-        type=Path, const=default_blend_path, default=None,
-        help=f"Output Blender file path (default: {default_blend_path})",
+        type=Path, const=DEFAULT_BLEND_PATH, default=None,
+        help=f"Output Blender file path (default: {DEFAULT_BLEND_PATH})",
     )
     return parser.parse_args()
 
