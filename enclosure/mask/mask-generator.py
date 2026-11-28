@@ -31,6 +31,17 @@ def import_obj(filepath: Path, name: str) -> bpy.types.Object:
     return obj
 
 
+def load_texture(filepath: Path) -> bpy.types.Image | None:
+    if not filepath.is_file():
+        print(f"Warning: texture not found at {filepath}")
+        return None
+
+    image = bpy.data.images.load(str(filepath))
+    image.name = filepath.stem
+    image.colorspace_settings.name = "Non-Color"
+    return image
+
+
 def create_displacement_pipeline() -> bpy.types.GeometryNodeTree:
     node_group = bpy.data.node_groups.new(
         name="texture-based-displacement", type="GeometryNodeTree")
@@ -130,6 +141,23 @@ def main() -> None:
 
     # Create the node group
     displacement_pipeline = create_displacement_pipeline()
+
+    # Load textures
+    tex_base = (
+        load_texture(ASSETS_DIR / "texture-base.dds") or
+        load_texture(ASSETS_DIR / "texture-base-placeholder.png"))
+    tex_prong = (
+        load_texture(ASSETS_DIR / "texture-prong.dds") or
+        load_texture(ASSETS_DIR / "texture-prong-placeholder.png"))
+    tex_factor_base = load_texture(
+        ASSETS_DIR / "texture-displacement-factor-base.png")
+    tex_factor_prong = load_texture(
+        ASSETS_DIR / "texture-displacement-factor-prong.png")
+
+    assert tex_base is not None, "Missing base texture"
+    assert tex_prong is not None, "Missing prong texture"
+    assert tex_factor_base is not None, "Missing base factor texture"
+    assert tex_factor_prong is not None, "Missing prong factor texture"
 
     # Load and transform objects
     def to_euler_rotation(x, y, z):
