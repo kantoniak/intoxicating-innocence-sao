@@ -153,6 +153,13 @@ def create_displacement_pipeline() -> bpy.types.GeometryNodeTree:
     )
     uv_socket.default_value = "UVMap"
 
+    flip_socket = node_group.interface.new_socket(
+        name="Flip direction",
+        in_out="INPUT",
+        socket_type="NodeSocketBool",
+    )
+    flip_socket.default_value = False
+
     # Output socket
     node_group.interface.new_socket(
         name="Geometry",
@@ -178,6 +185,61 @@ def create_displacement_pipeline() -> bpy.types.GeometryNodeTree:
     uv_sampler.label = "Read UV-based displacement"
     uv_sampler.width = 240
 
+    # Displacement strength
+    strength_frame = nodes.new("NodeFrame")
+    strength_frame.label = "Compute displacement strength"
+    strength_frame.label_size = 16
+
+    invert = nodes.new("ShaderNodeMath")
+    invert.label = "Invert luminosity"
+    invert.operation = "SUBTRACT"
+    invert.inputs[0].default_value = 1.0
+    invert.parent = strength_frame
+
+    apply_curve = nodes.new("ShaderNodeFloatCurve")
+    apply_curve.label = "Adjust luminosity"
+    apply_curve.parent = strength_frame
+
+    apply_factor = nodes.new("ShaderNodeMath")
+    apply_factor.label = "Apply strength factor"
+    apply_factor.operation = "MULTIPLY"
+    apply_factor.parent = strength_frame
+
+    # Displacement vector
+    vector_frame = nodes.new("NodeFrame")
+    vector_frame.label = "Compute displacement vector"
+    vector_frame.label_size = 16
+
+    to_meters = nodes.new("ShaderNodeMath")
+    to_meters.label = "Scale to 1mm"
+    to_meters.operation = "MULTIPLY"
+    to_meters.inputs[1].default_value = 0.001
+    to_meters.parent = vector_frame
+
+    dir_switch = nodes.new("GeometryNodeSwitch")
+    dir_switch.label = "Optionally flip direction"
+    dir_switch.input_type = "FLOAT"
+    dir_switch.inputs["False"].default_value = 1.0
+    dir_switch.inputs["True"].default_value = -1.0
+    dir_switch.parent = vector_frame
+
+    flip_dir = nodes.new("ShaderNodeMath")
+    flip_dir.label = "Apply direction"
+    flip_dir.operation = "MULTIPLY"
+    flip_dir.parent = vector_frame
+
+    normal = nodes.new("GeometryNodeInputNormal")
+    normal.parent = vector_frame
+
+    along_normal = nodes.new("ShaderNodeVectorMath")
+    along_normal.label = "Along normals"
+    along_normal.operation = "MULTIPLY"
+    along_normal.parent = vector_frame
+
+    # Adjust position
+    set_pos = nodes.new("GeometryNodeSetPosition")
+    set_pos.label = "Apply displacement"
+
     # Links
     links = node_group.links
     links.new(group_in.outputs["Geometry"], subdivide.inputs["Mesh"])
@@ -191,7 +253,43 @@ def create_displacement_pipeline() -> bpy.types.GeometryNodeTree:
         uv_sampler.inputs["Factor texture"])
     links.new(group_in.outputs["UV map"], uv_sampler.inputs["UV map"])
 
-    links.new(subdivide.outputs["Mesh"], group_out.inputs["Geometry"])
+    links.new(uv_sampler.outputs["Displacement"], invert.inputs[1])
+    links.new(invert.outputs["Value"], apply_curve.inputs["Value"])
+    links.new(apply_curve.outputs["Value"], apply_factor.inputs[0])
+    links.new(uv_sampler.outputs["Factor"], apply_factor.inputs[1])
+
+    links.new(apply_factor.outputs["Value"], to_meters.inputs[0])
+    links.new(to_meters.outputs["Value"], flip_dir.inputs[0])
+
+    links.new(group_in.outputs["Flip direction"], dir_switch.inputs["Switch"])
+    links.new(dir_switch.outputs["Output"], flip_dir.inputs[1])
+
+    links.new(normal.outputs["Normal"], along_normal.inputs[0])
+    links.new(flip_dir.outputs["Value"], along_normal.inputs[1])
+
+    links.new(subdivide.outputs["Mesh"], set_pos.inputs["Geometry"])
+    links.new(along_normal.outputs["Vector"], set_pos.inputs["Offset"])
+    links.new(set_pos.outputs["Geometry"], group_out.inputs["Geometry"])
+
+    # Positions
+    group_in.location = (-1600, 0)
+    subdivide.location = (-1350, 0)
+    uv_sampler.location = (-575, -675)
+
+    strength_frame.location = (-175, -75)
+    invert.location = (25, -350)
+    apply_curve.location = (275, -25)
+    apply_factor.location = (650, -300)
+
+    vector_frame.location = (750, -550)
+    to_meters.location = (25, -150)
+    dir_switch.location = (25, -300)
+    flip_dir.location = (250, -150)
+    normal.location = (250, -50)
+    along_normal.location = (425, -25)
+
+    set_pos.location = (1625, 0)
+    group_out.location = (1900, 0)
 
     return node_group
 
@@ -201,7 +299,8 @@ def add_displacement_modifier(
     node_group: bpy.types.GeometryNodeTree,
     subdivision_level: int,
     displacement_texture: bpy.types.Image,
-    factor_texture: bpy.types.Image
+    factor_texture: bpy.types.Image,
+    flip_direction: bool = False
 ) -> bpy.types.NodesModifier:
     modifier = obj.modifiers.new(name="GeometryNodes", type="NODES")
     modifier.node_group = node_group
@@ -215,6 +314,7 @@ def add_displacement_modifier(
     set_value("Subdivision level", subdivision_level)
     set_value("Displacement texture", displacement_texture)
     set_value("Factor texture", factor_texture)
+    set_value("Flip direction", flip_direction)
 
     return modifier
 
@@ -290,7 +390,8 @@ def main() -> None:
     add_displacement_modifier(prong_center, displacement_pipeline,
         subdivision_level=3,
         displacement_texture=tex_prong,
-        factor_texture=tex_factor_prong)
+        factor_texture=tex_factor_prong,
+        flip_direction=True)
 
     prong_side = import_obj(ASSETS_DIR / "mask-prong.obj", "mask-prong-side")
     prong_side.location = (0.011885, 0.022766, 0.00087)
@@ -299,7 +400,8 @@ def main() -> None:
     add_displacement_modifier(prong_side, displacement_pipeline,
         subdivision_level=3,
         displacement_texture=tex_prong,
-        factor_texture=tex_factor_prong)
+        factor_texture=tex_factor_prong,
+        flip_direction=True)
 
     prong_side_mirror = prong_side.modifiers.new(name="Mirror", type="MIRROR")
     prong_side_mirror.use_axis = (True, False, False)
