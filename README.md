@@ -57,7 +57,7 @@ The mask is a custom 3D model processed through a Blender pipeline that applies 
 >    * `tx_dagoth_prong.dds` as `texture-prong.dds`.
 
 Use the Python script generate the STL model. You can optionally export a Blender file for tweaking.
-```
+```bash
 # Install uv if not available
 sudo apt install pipx && pipx install uv
 
