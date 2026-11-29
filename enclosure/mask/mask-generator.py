@@ -31,14 +31,14 @@ def import_obj(filepath: Path, name: str) -> bpy.types.Object:
     return obj
 
 
-def load_texture(filepath: Path) -> bpy.types.Image | None:
+def load_texture(filepath: Path, color_space: str = "sRGB") -> bpy.types.Image | None:
     if not filepath.is_file():
         print(f"Warning: texture not found at {filepath}")
         return None
 
     image = bpy.data.images.load(str(filepath))
     image.name = filepath.stem
-    image.colorspace_settings.name = "Non-Color"
+    image.colorspace_settings.name = color_space
     return image
 
 
@@ -391,9 +391,9 @@ def main() -> None:
         load_texture(ASSETS_DIR / "texture-prong.dds") or
         load_texture(ASSETS_DIR / "texture-prong-placeholder.png"))
     tex_factor_base = load_texture(
-        ASSETS_DIR / "texture-displacement-factor-base.png")
+        ASSETS_DIR / "texture-displacement-factor-base.png", color_space="Non-Color")
     tex_factor_prong = load_texture(
-        ASSETS_DIR / "texture-displacement-factor-prong.png")
+        ASSETS_DIR / "texture-displacement-factor-prong.png", color_space="Non-Color")
 
     assert tex_base is not None, "Missing base texture"
     assert tex_prong is not None, "Missing prong texture"
