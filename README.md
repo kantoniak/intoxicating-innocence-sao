@@ -81,6 +81,37 @@ uv run mask-generator.py --output-blend
 ```
 The scripts target Blender 5.2 LTS and Python 3.13.
 
+### Negative volume
+
+The negative volume is built from a headless Python script that generates exports the envelope (for PCB clearance and brass heat-set inserts). Use FreeCAD 1.0 stable.
+
+#### Windows
+
+1. Add FreeCAD's `bin/` directory to `PATH`. Usually `C:\Program Files\FreeCAD 1.0\bin\`
+2. Generate the model:
+
+    ```powershell
+    cd enclosure/pcb-envelope/
+    freecadcmd model.py
+    ```
+
+#### Linux
+
+1. Install FreeCAD:
+
+    ```bash
+    # Install FreeCAD
+    sudo add-apt-repository ppa:freecad-maintainers/freecad-stable
+    sudo apt update
+    sudo apt install freecad
+    ```
+2. Generate the model:
+
+    ```bash
+    cd enclosure/pcb-envelope/
+    freecadcmd model.py
+    ```
+
 ## PCB
 
 The PCB was designed in KiCad. See `hardware/` for the source files and releases for generated outputs.
