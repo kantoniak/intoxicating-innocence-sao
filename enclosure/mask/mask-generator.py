@@ -11,7 +11,10 @@ DEFAULT_BLEND_PATH = SCRIPT_DIR / "exports" / "mask.blend"
 ASSETS_DIR = SCRIPT_DIR / "assets"
 
 
-def import_obj(filepath: Path, name: str) -> bpy.types.Object:
+def import_obj(
+        filepath: Path,
+        name: str,
+        collection: bpy.types.Collection | None = None) -> bpy.types.Object:
     bpy.ops.object.select_all(action="DESELECT")
     bpy.ops.wm.obj_import(filepath=str(filepath))
 
@@ -27,6 +30,12 @@ def import_obj(filepath: Path, name: str) -> bpy.types.Object:
     # Apply Blender's upright direction aligment transformation
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+
+    # Select collection if set:
+    if collection is not None:
+        for col in list(obj.users_collection):
+            col.objects.unlink(obj)
+        collection.objects.link(obj)
 
     return obj
 
@@ -404,13 +413,23 @@ def main() -> None:
     def to_euler_rotation(x, y, z):
         return tuple(math.radians(a) for a in (x, y, z))
 
-    mask_base = import_obj(ASSETS_DIR / "mask-base.obj", "mask-base")
+    parts_collection = bpy.data.collections.new("Mask parts")
+    bpy.context.scene.collection.children.link(parts_collection)
+    bpy.context.view_layer.layer_collection.children["Mask parts"].hide_viewport = True
+
+    mask_base = import_obj(
+        ASSETS_DIR / "mask-base.obj",
+        "mask-base",
+        collection=parts_collection)
     add_displacement_modifier(mask_base, displacement_pipeline,
         subdivision_level=4,
         displacement_texture=tex_base,
         factor_texture=tex_factor_base)
 
-    prong_center = import_obj(ASSETS_DIR / "mask-prong.obj", "mask-prong-center")
+    prong_center = import_obj(
+        ASSETS_DIR / "mask-prong.obj",
+        "mask-prong-center",
+        collection=parts_collection)
     prong_center.location = (0.0, 0.026577, 0.001695)
     prong_center.rotation_euler = to_euler_rotation(-14.68, 0.0, 0.0)
 
@@ -420,7 +439,10 @@ def main() -> None:
         factor_texture=tex_factor_prong,
         flip_direction=True)
 
-    prong_side = import_obj(ASSETS_DIR / "mask-prong.obj", "mask-prong-side")
+    prong_side = import_obj(
+        ASSETS_DIR / "mask-prong.obj",
+        "mask-prong-side",
+        collection=parts_collection)
     prong_side.location = (0.011885, 0.022766, 0.00087)
     prong_side.rotation_euler = to_euler_rotation(-18.949, 7.6245, -32.057)
 
@@ -434,9 +456,27 @@ def main() -> None:
     prong_side_mirror.use_axis = (True, False, False)
     prong_side_mirror.mirror_object = prong_center
 
+    # Combine parts through a boolean union
+    mask_union = bpy.data.objects.new("Mask", bpy.data.meshes.new("empty"))
+    bpy.context.scene.collection.objects.link(mask_union)
+
+    bool_mod = mask_union.modifiers.new(name="Union", type="BOOLEAN")
+    bool_mod.operation = "UNION"
+    bool_mod.operand_type = "COLLECTION"
+    bool_mod.collection = parts_collection
+    bool_mod.solver = "FLOAT"
+
+    # Select the union object
+    bpy.ops.object.select_all(action="DESELECT")
+    mask_union.select_set(True)
+    bpy.context.view_layer.objects.active = mask_union
+
     # Export STL
     output_stl_path.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.stl_export(filepath=str(output_stl_path), global_scale=1000.0)
+    bpy.ops.wm.stl_export(
+        filepath=str(output_stl_path),
+        global_scale=1000.0,
+        export_selected_objects=True)
 
     # Save .blend if requested
     if output_blend_path is not None:
