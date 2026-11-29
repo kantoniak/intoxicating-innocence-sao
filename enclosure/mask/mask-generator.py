@@ -42,6 +42,24 @@ def load_texture(filepath: Path) -> bpy.types.Image | None:
     return image
 
 
+def configure_float_curve(
+    curve_node: bpy.types.ShaderNodeFloatCurve,
+    curve_points: list[tuple[tuple[float, float], str]],
+) -> None:
+    curve = curve_node.mapping.curves[0]
+
+    while len(curve.points) > len(curve_points):
+        curve.points.remove(curve.points[0])
+    while len(curve.points) < len(curve_points):
+        curve.points.new(0.5, 0.5)
+
+    for idx, (loc, handle) in enumerate(curve_points):
+        curve.points[idx].location = loc
+        curve.points[idx].handle_type = handle
+
+    curve_node.mapping.update()
+
+
 def create_uv_sampler_pipeline() -> bpy.types.GeometryNodeTree:
     node_group = bpy.data.node_groups.new(
         name="displacement-sampler", type="GeometryNodeTree")
@@ -199,6 +217,15 @@ def create_displacement_pipeline() -> bpy.types.GeometryNodeTree:
     apply_curve = nodes.new("ShaderNodeFloatCurve")
     apply_curve.label = "Adjust luminosity"
     apply_curve.parent = strength_frame
+    configure_float_curve(
+        apply_curve,
+        [
+            ((0.281088, 0.0), "AUTO"),
+            ((0.445596, 0.066176), "AUTO"),
+            ((0.766839, 0.286765), "AUTO"),
+            ((1.0, 1.0), "VECTOR"),
+        ],
+    )
 
     apply_factor = nodes.new("ShaderNodeMath")
     apply_factor.label = "Apply strength factor"
